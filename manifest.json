@@ -1,0 +1,11 @@
+{
+  "id": "sts2_4v4_mod",
+  "name": "STS2 4v4 Race Mode",
+  "author": "Modder",
+  "description": "Cross-room race mode with map progress visualization",
+  "version": "0.1.0",
+  "has_dll": true,
+  "has_pck": false,
+  "affects_gameplay": false,
+  "dependencies": []
+}

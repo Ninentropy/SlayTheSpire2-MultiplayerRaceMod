@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>13.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Sts2_4v4_Mod</RootNamespace>
+
+    <!--
+      GamePath should point to the game's "data_sts2_windows_x86_64" folder
+      (which contains sts2.dll, 0Harmony.dll, GodotSharp.dll).
+
+      Set it via environment variable STS2_PATH, or override on the
+      command line:  dotnet build -p:GamePath="C:\Path\To\data_sts2_windows_x86_64"
+    -->
+    <GamePath Condition=" '$(GamePath)' == '' ">$(STS2_PATH)</GamePath>
+  </PropertyGroup>
+
+  <Target Name="ValidateGamePath" BeforeTargets="ResolveAssemblyReferences">
+    <Error
+      Condition=" '$(GamePath)' == '' "
+      Text="GamePath is not set. Set the STS2_PATH environment variable or pass -p:GamePath=... See README." />
+    <Error
+      Condition=" !Exists('$(GamePath)\sts2.dll') "
+      Text="sts2.dll not found at '$(GamePath)\sts2.dll'. Make sure GamePath points to the game's data_sts2_windows_x86_64 folder." />
+  </Target>
+
+  <ItemGroup>
+    <Reference Include="sts2">
+      <HintPath>$(GamePath)\sts2.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GamePath)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GodotSharp">
+      <HintPath>$(GamePath)\GodotSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

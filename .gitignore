@@ -1,0 +1,22 @@
+# Build artifacts
+bin/
+obj/
+dist/
+*.pdb
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config / secrets
+*.local.json
+.env
+.env.local
