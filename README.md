@@ -114,6 +114,6 @@ wss://ninentropy.com/project/stslink/ws?seed=<seed>
 
 不发送：账号信息、聊天内容、卡组、遗物等其他游戏数据。
 
-## License
+## 许可证
 
 [MIT](LICENSE)
