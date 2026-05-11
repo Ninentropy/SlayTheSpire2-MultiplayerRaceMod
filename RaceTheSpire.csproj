@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <AssemblyName>RaceTheSpire</AssemblyName>
     <TargetFramework>net9.0</TargetFramework>
     <LangVersion>13.0</LangVersion>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <RootNamespace>Sts2_4v4_Mod</RootNamespace>
+    <RootNamespace>RaceTheSpire</RootNamespace>
 
     <!--
       GamePath should point to the game's "data_sts2_windows_x86_64" folder

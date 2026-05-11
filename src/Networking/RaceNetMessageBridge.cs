@@ -5,7 +5,7 @@ using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Runs;
 
-namespace Sts2_4v4_Mod.Networking;
+namespace RaceTheSpire.Networking;
 
 public static class RaceNetMessageBridge
 {
@@ -13,27 +13,25 @@ public static class RaceNetMessageBridge
 
     public static void RegisterHandler(INetGameService service)
     {
-        // Each run creates a new NetService instance. If the reference changed,
-        // the old handler is gone with the old service — register on the new one.
         if (ReferenceEquals(_registeredService, service)) return;
 
         _registeredService = service;
         service.RegisterMessageHandler<RaceOpponentStateNetMessage>(OnOpponentStateReceived);
-        Log.Info($"[sts2_4v4_mod] Handler registered on NetService (type={service.Type})");
+        Log.Info($"[RaceTheSpire] Handler registered on NetService (type={service.Type})");
     }
 
-    public static void BroadcastToClients(List<PlayerStateData> players)
+    public static void BroadcastToClients(List<OpponentTeam> teams)
     {
         var runManager = RunManager.Instance;
         if (runManager?.NetService == null) return;
         if (runManager.NetService.Type != NetGameType.Host) return;
 
+        var allPlayers = teams.SelectMany(t => t.Players).ToList();
         var msg = new RaceOpponentStateNetMessage
         {
-            Players = players.Select(RacePlayerStatePacket.FromData).ToList()
+            Players = allPlayers.Select(RacePlayerStatePacket.FromData).ToList()
         };
         runManager.NetService.SendMessage(msg);
-        Log.Info($"[sts2_4v4_mod] Broadcasted opponent state to clients: {players.Count} players");
     }
 
     private static void OnOpponentStateReceived(RaceOpponentStateNetMessage message, ulong senderId)
@@ -41,7 +39,8 @@ public static class RaceNetMessageBridge
         if (message.Players == null) return;
 
         var players = message.Players.Select(p => p.ToData()).ToList();
-        RaceState.UpdateOpponentPlayers(players);
-        Log.Info($"[sts2_4v4_mod] Received opponent state from host: {players.Count} players");
+        var team = new OpponentTeam { SlotId = "host_relay", Players = players };
+        RaceState.UpdateOpponents(new List<OpponentTeam> { team });
+        Log.Info($"[RaceTheSpire] Received opponent state from host: {players.Count} players");
     }
 }

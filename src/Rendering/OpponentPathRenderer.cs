@@ -4,9 +4,9 @@ using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
-using Sts2_4v4_Mod.Networking;
+using RaceTheSpire.Networking;
 
-namespace Sts2_4v4_Mod.Rendering;
+namespace RaceTheSpire.Rendering;
 
 public static class OpponentPathRenderer
 {
@@ -18,8 +18,11 @@ public static class OpponentPathRenderer
     public static void Render(
         Control container,
         List<PlayerStateData> opponents,
-        Dictionary<MapCoord, NMapPoint> mapPointDict)
+        Dictionary<MapCoord, NMapPoint> mapPointDict,
+        Color teamColor)
     {
+        var highlightColor = new Color(teamColor.R, teamColor.G, teamColor.B, 0.35f);
+        var dotColor = new Color(teamColor.R, teamColor.G, teamColor.B, 0.55f);
         var allVisited = new HashSet<(int col, int row)>();
         foreach (var player in opponents)
         {
@@ -38,7 +41,7 @@ public static class OpponentPathRenderer
             var highlight = new HighlightCircle
             {
                 MouseFilter = Control.MouseFilterEnum.Ignore,
-                Color = HighlightColor,
+                Color = highlightColor,
             };
             float radius = (point.Size.X + 16f) * 0.5f;
             highlight.Size = new Vector2(radius * 2f, radius * 2f);
@@ -65,11 +68,11 @@ public static class OpponentPathRenderer
 
             var fromCenter = fromPoint.Position + fromPoint.Size / 2f;
             var toCenter = toPoint.Position + toPoint.Size / 2f;
-            DrawDottedLine(container, fromCenter, toCenter);
+            DrawDottedLine(container, fromCenter, toCenter, dotColor);
         }
     }
 
-    private static void DrawDottedLine(Control container, Vector2 from, Vector2 to)
+    private static void DrawDottedLine(Control container, Vector2 from, Vector2 to, Color dotColor)
     {
         var direction = (to - from).Normalized();
         float distance = from.DistanceTo(to);
@@ -85,7 +88,7 @@ public static class OpponentPathRenderer
             {
                 Size = new Vector2(DotSize, DotSize),
                 Position = pos - new Vector2(DotSize / 2f, DotSize / 2f),
-                Color = PathDotColor,
+                Color = dotColor,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             container.AddChild(dot);

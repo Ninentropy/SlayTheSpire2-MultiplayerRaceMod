@@ -3,9 +3,9 @@ using Godot;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
-using Sts2_4v4_Mod.Networking;
+using RaceTheSpire.Networking;
 
-namespace Sts2_4v4_Mod.Rendering;
+namespace RaceTheSpire.Rendering;
 
 public static class OpponentMarker
 {

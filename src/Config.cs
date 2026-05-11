@@ -1,4 +1,4 @@
-namespace Sts2_4v4_Mod;
+namespace RaceTheSpire;
 
 public static class Config
 {

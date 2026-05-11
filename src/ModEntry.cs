@@ -2,7 +2,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 
-namespace Sts2_4v4_Mod;
+namespace RaceTheSpire;
 
 [ModInitializer("Initialize")]
 public static class ModEntry
@@ -11,13 +11,13 @@ public static class ModEntry
 
     public static void Initialize()
     {
-        Log.Info("[sts2_4v4_mod] Initializing...");
+        Log.Info("[RaceTheSpire] Initializing...");
 
-        _harmony = new Harmony("sts2_4v4_mod");
+        _harmony = new Harmony("RaceTheSpire");
         _harmony.PatchAll(typeof(ModEntry).Assembly);
 
-        Log.Info("[sts2_4v4_mod] Harmony patches applied.");
-        Log.Info($"[sts2_4v4_mod] WebSocket target: {Config.WebSocketUrl}");
-        Log.Info("[sts2_4v4_mod] WebSocket will connect when this player becomes a host of a run.");
+        Log.Info("[RaceTheSpire] Harmony patches applied.");
+        Log.Info($"[RaceTheSpire] WebSocket target: {Config.WebSocketUrl}");
+        Log.Info("[RaceTheSpire] WebSocket will connect when this player becomes a host of a run.");
     }
 }

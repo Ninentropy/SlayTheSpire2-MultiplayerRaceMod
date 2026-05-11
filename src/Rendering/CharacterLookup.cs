@@ -1,7 +1,7 @@
 using System.Linq;
 using MegaCrit.Sts2.Core.Models;
 
-namespace Sts2_4v4_Mod.Rendering;
+namespace RaceTheSpire.Rendering;
 
 internal static class CharacterLookup
 {

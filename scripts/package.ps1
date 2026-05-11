@@ -1,5 +1,5 @@
 # Builds the mod in Release config and packages it into a ready-to-publish zip.
-# Output: dist/sts2_4v4_mod-vX.Y.Z.zip
+# Output: dist/RaceTheSpire-vX.Y.Z.zip
 #
 # Usage (PowerShell):
 #   ./scripts/package.ps1                     # version derived from manifest.json
@@ -17,7 +17,6 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
-# Read version from manifest.json if not provided
 if (-not $Version) {
     $manifest = Get-Content -Raw -Path "$root\manifest.json" | ConvertFrom-Json
     $Version = $manifest.version
@@ -26,30 +25,26 @@ if (-not $Version) {
     }
 }
 
-Write-Host "Packaging sts2_4v4_mod v$Version" -ForegroundColor Cyan
+Write-Host "Packaging RaceTheSpire v$Version" -ForegroundColor Cyan
 
-# 1. Build
 Write-Host "==> dotnet build" -ForegroundColor Yellow
-dotnet build "$root\sts2_4v4_mod.csproj" -c Release
+dotnet build "$root\RaceTheSpire.csproj" -c Release
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
-# 2. Stage files
-$stageDir = "$root\dist\sts2_4v4_mod"
+$stageDir = "$root\dist\RaceTheSpire"
 $distDir = "$root\dist"
 if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
 New-Item -ItemType Directory -Path $stageDir | Out-Null
 
-Copy-Item "$root\manifest.json" "$stageDir\sts2_4v4_mod.json"
-Copy-Item "$root\bin\Release\net9.0\sts2_4v4_mod.dll" "$stageDir\sts2_4v4_mod.dll"
+Copy-Item "$root\manifest.json" "$stageDir\RaceTheSpire.json"
+Copy-Item "$root\bin\Release\net9.0\RaceTheSpire.dll" "$stageDir\RaceTheSpire.dll"
 
-# 3. Zip
-$zipPath = "$distDir\sts2_4v4_mod-v$Version.zip"
+$zipPath = "$distDir\RaceTheSpire-v$Version.zip"
 if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
 
 Write-Host "==> Creating $zipPath" -ForegroundColor Yellow
 Compress-Archive -Path "$stageDir\*" -DestinationPath $zipPath
 
-# 4. Cleanup
 Remove-Item -Recurse -Force $stageDir
 
 Write-Host ""

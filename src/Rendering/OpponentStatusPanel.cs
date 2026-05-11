@@ -1,13 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using Sts2_4v4_Mod.Networking;
+using RaceTheSpire.Networking;
 
-namespace Sts2_4v4_Mod.Rendering;
+namespace RaceTheSpire.Rendering;
 
-// Visually mimics the game's NMultiplayerPlayerState (icon + name + HP bar)
-// but reads from our remote state snapshot instead of a live Player object.
-// Only rendered while the map screen is open — the panel is a child of the
-// map overlay, which is destroyed when the map closes.
 public static class OpponentStatusPanel
 {
     private const float PanelMarginRight = 16f;
@@ -21,7 +17,7 @@ public static class OpponentStatusPanel
     private static readonly Color HpBarFill = new Color(0.85f, 0.25f, 0.25f, 0.95f);
     private static readonly Color RowBackground = new Color(0f, 0f, 0f, 0.45f);
 
-    public static void Render(Control container, List<PlayerStateData> opponents)
+    public static void Render(Control container, List<OpponentTeam> teams)
     {
         var panel = new VBoxContainer
         {
@@ -29,34 +25,45 @@ public static class OpponentStatusPanel
             MouseFilter = Control.MouseFilterEnum.Ignore,
             CustomMinimumSize = new Vector2(RowWidth, 0f),
         };
-        // Anchor to top-right of the screen — game's own player states sit on
-        // the left, so opponents go on the right and don't visually conflict.
         panel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         panel.OffsetLeft = -RowWidth - PanelMarginRight;
         panel.OffsetRight = -PanelMarginRight;
         panel.OffsetTop = PanelMarginTop;
         panel.AddThemeConstantOverride("separation", (int)RowSpacing);
 
-        foreach (var player in opponents)
+        for (int teamIdx = 0; teamIdx < teams.Count; teamIdx++)
         {
-            panel.AddChild(BuildRow(player));
+            var team = teams[teamIdx];
+            if (team.Players.Count == 0) continue;
+
+            var teamColor = TeamColors.Get(teamIdx);
+
+            foreach (var player in team.Players)
+            {
+                panel.AddChild(BuildRow(player, teamColor));
+            }
         }
 
         container.AddChild(panel);
     }
 
-    private static Control BuildRow(PlayerStateData player)
+    private static Control BuildRow(PlayerStateData player, Color teamColor)
     {
         var row = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 
         var bg = new StyleBoxFlat
         {
             BgColor = RowBackground,
+            BorderColor = teamColor,
+            BorderWidthLeft = 3,
+            BorderWidthRight = 0,
+            BorderWidthTop = 0,
+            BorderWidthBottom = 0,
             CornerRadiusBottomLeft = 4,
             CornerRadiusBottomRight = 4,
             CornerRadiusTopLeft = 4,
             CornerRadiusTopRight = 4,
-            ContentMarginLeft = 6,
+            ContentMarginLeft = 10,
             ContentMarginRight = 6,
             ContentMarginTop = 4,
             ContentMarginBottom = 4,
@@ -118,13 +125,13 @@ public static class OpponentStatusPanel
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
 
-        var bg = new ColorRect
+        var bgRect = new ColorRect
         {
             Color = HpBarBackground,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        bg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        wrapper.AddChild(bg);
+        bgRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        wrapper.AddChild(bgRect);
 
         var fill = new ColorRect
         {

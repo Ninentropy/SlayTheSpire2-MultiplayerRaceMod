@@ -1,12 +1,14 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
-using Sts2_4v4_Mod.Networking;
+using MegaCrit.Sts2.Core.Runs;
+using RaceTheSpire.Networking;
 
-namespace Sts2_4v4_Mod.Rendering;
+namespace RaceTheSpire.Rendering;
 
 [HarmonyPatch(typeof(NMapScreen), "SetMap")]
 public static class OpponentMapOverlaySetMap
@@ -141,17 +143,47 @@ public partial class OverlayNode : Control
             if (child is Node n) n.QueueFree();
         }
 
-        var opponents = RaceState.GetOpponentPlayers();
-        if (opponents.Count == 0) return;
+        var teams = RaceState.GetOpponentTeams();
+        if (teams.Count == 0) return;
 
         var mapPointDict = OpponentMapOverlay.GetMapPointDict(Screen);
         if (mapPointDict == null) return;
 
-        // Map-anchored visuals — render into _mapLayer (scrolls with map)
-        OpponentPathRenderer.Render(_mapLayer, opponents, mapPointDict);
-        OpponentMarker.Render(_mapLayer, opponents, mapPointDict);
+        int localActIndex = RunManager.Instance.DebugOnlyGetState()?.CurrentActIndex ?? -1;
 
-        // Screen-anchored HUD — render into _hudLayer (does not scroll)
-        OpponentStatusPanel.Render(_hudLayer, opponents);
+        for (int teamIdx = 0; teamIdx < teams.Count; teamIdx++)
+        {
+            var team = teams[teamIdx];
+            var teamColor = TeamColors.Get(teamIdx);
+
+            var filteredPlayers = new List<PlayerStateData>();
+            foreach (var p in team.Players)
+            {
+                filteredPlayers.Add(new PlayerStateData
+                {
+                    PlayerName = p.PlayerName,
+                    Character = p.Character,
+                    ActIndex = p.ActIndex,
+                    Hp = p.Hp,
+                    MaxHp = p.MaxHp,
+                    Floor = p.Floor,
+                    CurrentCoord = (p.CurrentCoord?.Act == localActIndex) ? p.CurrentCoord : null,
+                    VisitedCoords = p.VisitedCoords
+                        .Where(c => c.Act == localActIndex)
+                        .ToList()
+                });
+            }
+
+            bool hasContent = filteredPlayers.Any(p =>
+                p.CurrentCoord != null || p.VisitedCoords.Count > 0);
+
+            if (hasContent)
+            {
+                OpponentPathRenderer.Render(_mapLayer, filteredPlayers, mapPointDict, teamColor);
+                OpponentMarker.Render(_mapLayer, filteredPlayers, mapPointDict);
+            }
+        }
+
+        OpponentStatusPanel.Render(_hudLayer, teams);
     }
 }

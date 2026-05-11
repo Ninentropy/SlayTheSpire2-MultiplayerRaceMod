@@ -3,7 +3,7 @@ using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Multiplayer.Transport;
 
-namespace Sts2_4v4_Mod.Networking;
+namespace RaceTheSpire.Networking;
 
 public struct RacePlayerStatePacket : IPacketSerializable
 {
@@ -12,8 +12,9 @@ public struct RacePlayerStatePacket : IPacketSerializable
     public int ActIndex;
     public int CurrentCol;
     public int CurrentRow;
+    public int CurrentAct;
     public bool HasCurrentCoord;
-    public List<(int col, int row)> VisitedCoords;
+    public List<(int col, int row, int act)> VisitedCoords;
     public int Hp;
     public int MaxHp;
     public int Floor;
@@ -28,14 +29,16 @@ public struct RacePlayerStatePacket : IPacketSerializable
         {
             writer.WriteInt(CurrentCol);
             writer.WriteInt(CurrentRow);
+            writer.WriteInt(CurrentAct);
         }
         writer.WriteInt(VisitedCoords?.Count ?? 0);
         if (VisitedCoords != null)
         {
-            foreach (var (col, row) in VisitedCoords)
+            foreach (var (col, row, act) in VisitedCoords)
             {
                 writer.WriteInt(col);
                 writer.WriteInt(row);
+                writer.WriteInt(act);
             }
         }
         writer.WriteInt(Hp);
@@ -53,14 +56,16 @@ public struct RacePlayerStatePacket : IPacketSerializable
         {
             CurrentCol = reader.ReadInt();
             CurrentRow = reader.ReadInt();
+            CurrentAct = reader.ReadInt();
         }
         int count = reader.ReadInt();
-        VisitedCoords = new List<(int, int)>(count);
+        VisitedCoords = new List<(int, int, int)>(count);
         for (int i = 0; i < count; i++)
         {
             int col = reader.ReadInt();
             int row = reader.ReadInt();
-            VisitedCoords.Add((col, row));
+            int act = reader.ReadInt();
+            VisitedCoords.Add((col, row, act));
         }
         Hp = reader.ReadInt();
         MaxHp = reader.ReadInt();
@@ -77,14 +82,15 @@ public struct RacePlayerStatePacket : IPacketSerializable
             HasCurrentCoord = data.CurrentCoord != null,
             CurrentCol = data.CurrentCoord?.Col ?? 0,
             CurrentRow = data.CurrentCoord?.Row ?? 0,
+            CurrentAct = data.CurrentCoord?.Act ?? 0,
             Hp = data.Hp,
             MaxHp = data.MaxHp,
             Floor = data.Floor,
-            VisitedCoords = new List<(int, int)>()
+            VisitedCoords = new List<(int, int, int)>()
         };
         foreach (var coord in data.VisitedCoords)
         {
-            packet.VisitedCoords.Add((coord.Col, coord.Row));
+            packet.VisitedCoords.Add((coord.Col, coord.Row, coord.Act));
         }
         return packet;
     }
@@ -96,7 +102,9 @@ public struct RacePlayerStatePacket : IPacketSerializable
             PlayerName = PlayerName,
             Character = Character,
             ActIndex = ActIndex,
-            CurrentCoord = HasCurrentCoord ? new CoordData { Col = CurrentCol, Row = CurrentRow } : null,
+            CurrentCoord = HasCurrentCoord
+                ? new CoordData { Col = CurrentCol, Row = CurrentRow, Act = CurrentAct }
+                : null,
             Hp = Hp,
             MaxHp = MaxHp,
             Floor = Floor,
@@ -104,9 +112,9 @@ public struct RacePlayerStatePacket : IPacketSerializable
         };
         if (VisitedCoords != null)
         {
-            foreach (var (col, row) in VisitedCoords)
+            foreach (var (col, row, act) in VisitedCoords)
             {
-                data.VisitedCoords.Add(new CoordData { Col = col, Row = row });
+                data.VisitedCoords.Add(new CoordData { Col = col, Row = row, Act = act });
             }
         }
         return data;

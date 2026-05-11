@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Logging;
 
-namespace Sts2_4v4_Mod.Networking;
+namespace RaceTheSpire.Networking;
 
 public static class RaceWebSocketClient
 {
@@ -15,15 +15,25 @@ public static class RaceWebSocketClient
     private static CancellationTokenSource? _cts;
     private static Task? _receiveTask;
     private static bool _running;
+    private static string _seed = "";
 
     public static bool IsConnected => _ws?.State == WebSocketState.Open;
 
-    public static void Start()
+    public static void Start(string seed)
     {
         if (_running) return;
         _running = true;
+        _seed = seed ?? "";
         _cts = new CancellationTokenSource();
         _receiveTask = Task.Run(() => ConnectionLoop(_cts.Token));
+    }
+
+    private static string BuildConnectUrl()
+    {
+        var baseUrl = Config.WebSocketUrl;
+        if (string.IsNullOrEmpty(_seed)) return baseUrl;
+        var sep = baseUrl.Contains('?') ? "&" : "?";
+        return $"{baseUrl}{sep}seed={Uri.EscapeDataString(_seed)}";
     }
 
     public static void Stop()
@@ -48,7 +58,7 @@ public static class RaceWebSocketClient
         if (!IsConnected) return;
         var json = "{\"type\":\"run_ended\"}";
         _ = SendAsync(json);
-        Log.Info("[sts2_4v4_mod] Sent run_ended notification.");
+        Log.Info("[RaceTheSpire] Sent run_ended notification.");
     }
 
     private static async Task ConnectionLoop(CancellationToken ct)
@@ -65,7 +75,7 @@ public static class RaceWebSocketClient
             }
             catch (Exception ex)
             {
-                Log.Warn($"[sts2_4v4_mod] WebSocket error: {ex.Message}");
+                Log.Warn($"[RaceTheSpire] WebSocket error: {ex.Message}");
             }
 
             if (!ct.IsCancellationRequested)
@@ -80,9 +90,10 @@ public static class RaceWebSocketClient
         _ws?.Dispose();
         _ws = new ClientWebSocket();
 
-        Log.Info($"[sts2_4v4_mod] Connecting to {Config.WebSocketUrl}...");
-        await _ws.ConnectAsync(new Uri(Config.WebSocketUrl), ct);
-        Log.Info("[sts2_4v4_mod] WebSocket connected.");
+        var url = BuildConnectUrl();
+        Log.Info($"[RaceTheSpire] Connecting to {url}...");
+        await _ws.ConnectAsync(new Uri(url), ct);
+        Log.Info($"[RaceTheSpire] WebSocket connected (seed='{_seed}').");
 
         var buffer = new byte[8192];
         var messageBuffer = new StringBuilder();
@@ -93,7 +104,7 @@ public static class RaceWebSocketClient
 
             if (result.MessageType == WebSocketMessageType.Close)
             {
-                Log.Info("[sts2_4v4_mod] WebSocket closed by server.");
+                Log.Info("[RaceTheSpire] WebSocket closed by server.");
                 break;
             }
 
@@ -114,19 +125,28 @@ public static class RaceWebSocketClient
             using var doc = JsonDocument.Parse(json);
             var type = doc.RootElement.GetProperty("type").GetString();
 
-            if (type == "opponent_room_state")
+            if (type == "all_opponents_state")
             {
-                var msg = JsonSerializer.Deserialize<OpponentRoomStateMessage>(json);
-                if (msg?.Players != null)
+                var msg = JsonSerializer.Deserialize<AllOpponentsStateMessage>(json);
+                if (msg?.Opponents != null)
                 {
-                    RaceState.UpdateOpponentPlayers(msg.Players);
-                    RaceNetMessageBridge.BroadcastToClients(msg.Players);
+                    var teams = new List<OpponentTeam>();
+                    foreach (var opp in msg.Opponents)
+                    {
+                        teams.Add(new OpponentTeam
+                        {
+                            SlotId = opp.Slot,
+                            Players = opp.Players
+                        });
+                    }
+                    RaceState.UpdateOpponents(teams);
+                    RaceNetMessageBridge.BroadcastToClients(teams);
                 }
             }
         }
         catch (Exception ex)
         {
-            Log.Warn($"[sts2_4v4_mod] Failed to parse message: {ex.Message}");
+            Log.Warn($"[RaceTheSpire] Failed to parse message: {ex.Message}");
         }
     }
 
@@ -145,7 +165,7 @@ public static class RaceWebSocketClient
         }
         catch (Exception ex)
         {
-            Log.Warn($"[sts2_4v4_mod] Send failed: {ex.Message}");
+            Log.Warn($"[RaceTheSpire] Send failed: {ex.Message}");
         }
     }
 }

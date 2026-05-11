@@ -4,9 +4,47 @@ using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Runs;
-using Sts2_4v4_Mod.Networking;
+using RaceTheSpire.Networking;
 
-namespace Sts2_4v4_Mod.Hooks;
+namespace RaceTheSpire.Hooks;
+
+// Maintains a cross-act history of visited coords on the host side.
+// RunState.VisitedMapCoords is cleared on act change, so we accumulate here.
+public static class VisitedHistory
+{
+    private static readonly List<CoordData> _allVisited = new();
+    private static int _lastActIndex = -1;
+
+    public static void Clear()
+    {
+        _allVisited.Clear();
+        _lastActIndex = -1;
+    }
+
+    public static List<CoordData> GetAllVisited(RunState state)
+    {
+        int currentAct = state.CurrentActIndex;
+
+        // If act changed, the coords we had from the previous snapshot are
+        // already in _allVisited — just make sure we don't re-add them.
+        if (currentAct != _lastActIndex)
+        {
+            _lastActIndex = currentAct;
+        }
+
+        // Merge current act's coords into the history (dedup by act+col+row).
+        foreach (var coord in state.VisitedMapCoords)
+        {
+            var cd = new CoordData { Col = coord.col, Row = coord.row, Act = currentAct };
+            if (!_allVisited.Exists(c => c.Col == cd.Col && c.Row == cd.Row && c.Act == cd.Act))
+            {
+                _allVisited.Add(cd);
+            }
+        }
+
+        return new List<CoordData>(_allVisited);
+    }
+}
 
 [HarmonyPatch(typeof(MoveToMapCoordAction), "ExecuteAction")]
 public static class MapProgressTracker
@@ -17,7 +55,9 @@ public static class MapProgressTracker
         if (runManager == null) return;
         var state = runManager.DebugOnlyGetState();
         if (state == null) return;
-        if (runManager.NetService?.Type != NetGameType.Host) return;
+
+        var type = runManager.NetService?.Type;
+        if (type != NetGameType.Host && type != NetGameType.Singleplayer) return;
 
         SendRoomState(runManager, state);
     }
@@ -26,6 +66,7 @@ public static class MapProgressTracker
     {
         if (state == null) return;
 
+        var allVisited = VisitedHistory.GetAllVisited(state);
         var players = new List<PlayerStateData>();
 
         foreach (var player in state.Players)
@@ -38,7 +79,7 @@ public static class MapProgressTracker
                 Hp = (int)player.Creature.CurrentHp,
                 MaxHp = (int)player.Creature.MaxHp,
                 Floor = state.TotalFloor,
-                VisitedCoords = new List<CoordData>()
+                VisitedCoords = allVisited
             };
 
             var currentCoord = state.CurrentMapCoord;
@@ -47,24 +88,16 @@ public static class MapProgressTracker
                 playerData.CurrentCoord = new CoordData
                 {
                     Col = currentCoord.Value.col,
-                    Row = currentCoord.Value.row
+                    Row = currentCoord.Value.row,
+                    Act = state.CurrentActIndex
                 };
-            }
-
-            foreach (var coord in state.VisitedMapCoords)
-            {
-                playerData.VisitedCoords.Add(new CoordData
-                {
-                    Col = coord.col,
-                    Row = coord.row
-                });
             }
 
             players.Add(playerData);
         }
 
         RaceWebSocketClient.SendRoomState(players);
-        Log.Info($"[sts2_4v4_mod] Sent room state: {players.Count} players, floor {state.TotalFloor}");
+        Log.Info($"[RaceTheSpire] Sent room state: {players.Count} players, floor {state.TotalFloor}, visited {allVisited.Count} total nodes");
     }
 }
 
@@ -75,20 +108,20 @@ public static class RunManagerInitPatch
     {
         if (__instance.NetService == null) return;
 
-        // Always register the in-game handler — clients need it to receive
-        // opponent data forwarded by their host.
         RaceNetMessageBridge.RegisterHandler(__instance.NetService);
 
-        // Only the host of a run connects to the relay WebSocket.
-        // This way 4-player rooms only consume 1 slot per room, not 4.
-        if (__instance.NetService.Type == NetGameType.Host)
+        var type = __instance.NetService.Type;
+        if (type == NetGameType.Host || type == NetGameType.Singleplayer)
         {
-            Log.Info("[sts2_4v4_mod] This player is HOST — connecting to relay WebSocket.");
-            RaceWebSocketClient.Start();
+            VisitedHistory.Clear();
+            var state = __instance.DebugOnlyGetState();
+            var seed = state?.Rng?.StringSeed ?? "";
+            Log.Info($"[RaceTheSpire] This player is {type} — connecting to relay WebSocket (seed='{seed}').");
+            RaceWebSocketClient.Start(seed);
         }
         else
         {
-            Log.Info($"[sts2_4v4_mod] This player is {__instance.NetService.Type} — skipping WebSocket (will receive opponent state from host).");
+            Log.Info($"[RaceTheSpire] This player is {type} — skipping WebSocket (will receive opponent state from host).");
         }
     }
 }
@@ -98,15 +131,14 @@ public static class RunManagerCleanUpPatch
 {
     public static void Prefix(RunManager __instance)
     {
-        // CleanUp is called for any run end: abandon, death, victory, disconnect.
-        if (__instance.NetService?.Type == NetGameType.Host)
+        var type = __instance.NetService?.Type;
+        if (type == NetGameType.Host || type == NetGameType.Singleplayer)
         {
             RaceWebSocketClient.SendRunEnded();
             RaceWebSocketClient.Stop();
-            Log.Info("[sts2_4v4_mod] Run ended — disconnected from relay WebSocket, slot freed.");
+            Log.Info("[RaceTheSpire] Run ended — disconnected from relay WebSocket, slot freed.");
         }
-        // Clear local opponent state so the map doesn't render stale data
-        // when the player starts a new run.
+        VisitedHistory.Clear();
         Networking.RaceState.Clear();
     }
 }

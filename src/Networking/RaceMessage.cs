@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace Sts2_4v4_Mod.Networking;
+namespace RaceTheSpire.Networking;
 
 public class PlayerStateData
 {
@@ -37,6 +37,9 @@ public class CoordData
 
     [JsonPropertyName("row")]
     public int Row { get; set; }
+
+    [JsonPropertyName("act")]
+    public int Act { get; set; }
 }
 
 public class RoomStateUpdateMessage
@@ -48,11 +51,20 @@ public class RoomStateUpdateMessage
     public List<PlayerStateData> Players { get; set; } = new();
 }
 
-public class OpponentRoomStateMessage
+public class OpponentTeamData
 {
-    [JsonPropertyName("type")]
-    public string Type { get; set; } = "opponent_room_state";
+    [JsonPropertyName("slot")]
+    public string Slot { get; set; } = "";
 
     [JsonPropertyName("players")]
     public List<PlayerStateData> Players { get; set; } = new();
+}
+
+public class AllOpponentsStateMessage
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "all_opponents_state";
+
+    [JsonPropertyName("opponents")]
+    public List<OpponentTeamData> Opponents { get; set; } = new();
 }
